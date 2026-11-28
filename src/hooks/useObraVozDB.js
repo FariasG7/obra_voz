@@ -4,10 +4,8 @@ import { db, generateUUID } from '../db/db';
 import { sincronizarComNuvem } from '../services/syncService';
 
 export function useObraVozDB() {
-  // Lista reativa de obras para popular o campo de seleção
   const obras = useLiveQuery(() => db.obras.toArray(), []);
 
-  // Lista reativa de diários pendentes (cobre sync_status === 'pending', ausente ou synced === 0)
   const diariosPendentes = useLiveQuery(async () => {
     const todos = await db.diarios_obra.toArray();
     return todos.filter(
@@ -27,7 +25,7 @@ export function useObraVozDB() {
 
     const registro = {
       id: novoId,
-      obra_id: dadosDiario.obra_id,
+      obra_id: dadosDiario.obra_id || 'geral',
       user_id: dadosDiario.user_id || null,
       data_relatorio: dadosDiario.data_relatorio || agora.split('T')[0],
       setor_pavimento: dadosDiario.setor_pavimento || '',
@@ -53,6 +51,10 @@ export function useObraVozDB() {
         diario_id: novoId,
         transcricao_bruta: dadosDiario.transcricao_bruta || '',
         audio_blob: dadosDiario.audio_blob || null,
+        mime_type: dadosDiario.audio_blob?.type || 'audio/webm',
+        tamanho_bytes: dadosDiario.audio_blob?.size || 0,
+        synced: 0,
+        sync_status: 'pending',
         criado_em: agora,
       });
     }
@@ -74,18 +76,23 @@ export function useObraVozDB() {
       );
 
       if (!pendentes || pendentes.length === 0) {
-        alert('Nenhum registo pendente encontrado para sincronizar.');
-        return 0;
+        return {
+          success: true,
+          syncedCount: 0,
+          mensagem: 'Nenhum registo pendente encontrado para sincronizar.',
+        };
       }
 
       const resultado = await sincronizarComNuvem(db);
 
-      if (!resultado.success) {
-        alert(`⚠️ Falha na sincronização com o Neon: ${resultado.error || resultado.reason}`);
-        return 0;
+      if (!resultado?.success) {
+        return {
+          success: false,
+          syncedCount: 0,
+          error: resultado?.error || resultado?.reason || 'Falha na sincronização com o Neon.',
+        };
       }
 
-      // Garante que sync_status e localStorage reflitam os itens já enviados
       const idsPendentes = new Set(pendentes.map((p) => p.id));
       const agora = new Date().toISOString();
 
@@ -97,24 +104,32 @@ export function useObraVozDB() {
         });
       }
 
-      const local = JSON.parse(localStorage.getItem('obravoz_diarios_offline') || '[]');
-      const novoLocal = local.map((d) =>
-        idsPendentes.has(d.id) ? { ...d, synced: 1, sync_status: 'synced' } : d
-      );
-      localStorage.setItem('obravoz_diarios_offline', JSON.stringify(novoLocal));
-
-      const enviados = resultado.syncedCount ?? pendentes.length;
-      if (enviados > 0) {
-        alert(`✅ Sincronização concluída! (${enviados} registos sincronizados com sucesso).`);
-      } else {
-        alert('⚠️ Nenhum registo foi alterado.');
+      try {
+        const local = JSON.parse(localStorage.getItem('obravoz_diarios_offline') || '[]');
+        const novoLocal = local.map((d) =>
+          idsPendentes.has(d.id) ? { ...d, synced: 1, sync_status: 'synced' } : d
+        );
+        localStorage.setItem('obravoz_diarios_offline', JSON.stringify(novoLocal));
+      } catch (storageErr) {
+        console.warn('Não foi possível atualizar cache local:', storageErr);
       }
 
-      return enviados;
+      const enviados = resultado.syncedCount ?? pendentes.length;
+      return {
+        success: true,
+        syncedCount: enviados,
+        mensagem:
+          enviados > 0
+            ? `Sincronização concluída (${enviados} registos).`
+            : 'Nenhum registo foi alterado.',
+      };
     } catch (erro) {
       console.error('Erro crítico na sincronização:', erro);
-      alert('❌ Falha na sincronização.');
-      return 0;
+      return {
+        success: false,
+        syncedCount: 0,
+        error: erro?.message || 'Erro crítico na sincronização.',
+      };
     }
   };
 
