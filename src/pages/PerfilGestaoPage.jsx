@@ -1,15 +1,25 @@
 // src/pages/PerfilGestaoPage.jsx
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 
 export function PerfilGestaoPage() {
-  const { usuario, logout } = useAuth();
+  const auth = useAuth();
+  const usuarioAtual = auth?.user || auth?.usuario || null;
+  const logout = auth?.logout;
 
-  const [nome, setNome] = useState(usuario?.nome || 'Encarregado Principal');
-  const [email, setEmail] = useState(usuario?.email || 'encarregado@obravoz.pt');
-  const [cargo, setCargo] = useState(usuario?.cargo || 'Encarregado de Construção Civil');
-  const [companyId] = useState(usuario?.companyId || 'EMP_VALE_DO_LOBO_01');
+  const [nome, setNome] = useState(usuarioAtual?.nome || 'Encarregado Principal');
+  const [email, setEmail] = useState(usuarioAtual?.email || 'encarregado@obravoz.pt');
+  const [cargo, setCargo] = useState(usuarioAtual?.cargo || 'Encarregado de Construção Civil');
+  const [companyId, setCompanyId] = useState(usuarioAtual?.companyId || 'EMP_VALE_DO_LOBO_01');
   const [statusPerfilMsg, setStatusPerfilMsg] = useState('');
+
+  useEffect(() => {
+    if (!usuarioAtual) return;
+    if (usuarioAtual.nome) setNome(usuarioAtual.nome);
+    if (usuarioAtual.email) setEmail(usuarioAtual.email);
+    if (usuarioAtual.cargo) setCargo(usuarioAtual.cargo);
+    if (usuarioAtual.companyId) setCompanyId(usuarioAtual.companyId);
+  }, [usuarioAtual]);
 
   const [equipa, setEquipa] = useState([
     { id: 1, nome: 'Guilherme Farias', email: 'guilherme@obravoz.pt', papel: 'Administrador' },
@@ -20,6 +30,7 @@ export function PerfilGestaoPage() {
   const [novoEmailConvite, setNovoEmailConvite] = useState('');
   const [novoPapelConvite, setNovoPapelConvite] = useState('Colaborador');
   const [statusConviteMsg, setStatusConviteMsg] = useState('');
+  const [confirmarRemoverId, setConfirmarRemoverId] = useState(null);
 
   const handleSalvarPerfil = (e) => {
     e.preventDefault();
@@ -29,51 +40,49 @@ export function PerfilGestaoPage() {
 
   const handleConvidarMembro = (e) => {
     e.preventDefault();
-    if (!novoEmailConvite.trim()) return;
+    const emailLimpo = novoEmailConvite.trim().toLowerCase();
+    if (!emailLimpo) return;
 
     const novoMembro = {
       id: Date.now(),
-      nome: novoEmailConvite.split('@')[0],
-      email: novoEmailConvite.trim(),
+      nome: emailLimpo.split('@')[0],
+      email: emailLimpo,
       papel: novoPapelConvite
     };
 
-    setEquipa([...equipa, novoMembro]);
+    setEquipa((prev) => [...prev, novoMembro]);
     setNovoEmailConvite('');
     setStatusConviteMsg(`✅ Convite enviado com sucesso para ${novoMembro.email}!`);
     setTimeout(() => setStatusConviteMsg(''), 4000);
   };
 
   const handleAlterarPapel = (id, novoPapel) => {
-    setEquipa(equipa.map(m => m.id === id ? { ...m, papel: novoPapel } : m));
+    setEquipa((prev) =>
+      prev.map((m) => (m.id === id ? { ...m, papel: novoPapel } : m))
+    );
   };
 
   const handleRemoverMembro = (id) => {
-    if (confirm('Tem certeza que deseja remover este membro da empresa?')) {
-      setEquipa(equipa.filter(m => m.id !== id));
-    }
+    setEquipa((prev) => prev.filter((m) => m.id !== id));
+    setConfirmarRemoverId(null);
   };
 
   return (
     <div className="content perfil-content-wrapper">
-      
-      {/* Cabeçalho */}
       <div className="perfil-header">
-        <h2 className="perfil-titulo">
-          🔐 Perfil & Gestão Corporativa
-        </h2>
+        <h2 className="perfil-titulo">🔐 Perfil & Gestão Corporativa</h2>
         <p className="perfil-subtitulo">
           Controlo de conta, empresa (Tenant) e permissões de utilizadores (RBAC)
         </p>
       </div>
 
-      {/* SEÇÃO 1: DADOS DO PERFIL / EMPRESA */}
       <div className="card perfil-section-card">
-        <h3 className="perfil-section-titulo">
-          👤 Os Meus Dados & Vínculo
-        </h3>
+        <h3 className="perfil-section-titulo">👤 Os Meus Dados & Vínculo</h3>
 
-        <form onSubmit={handleSalvarPerfil} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+        <form
+          onSubmit={handleSalvarPerfil}
+          style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}
+        >
           <div className="perfil-grid-2">
             <div>
               <label className="perfil-label">Nome Completo</label>
@@ -119,40 +128,29 @@ export function PerfilGestaoPage() {
           </div>
 
           <div className="perfil-acoes-footer">
-            <button
-              type="submit"
-              className="btn-salvar-perfil"
-            >
+            <button type="submit" className="btn-salvar-perfil">
               💾 Atualizar Perfil
             </button>
 
-            <button
-              type="button"
-              onClick={logout}
-              className="btn-sair-conta"
-            >
+            <button type="button" onClick={logout} className="btn-sair-conta">
               🚪 Sair da Conta
             </button>
           </div>
 
           {statusPerfilMsg && (
-            <div className="perfil-feedback-msg">
-              {statusPerfilMsg}
-            </div>
+            <div className="perfil-feedback-msg">{statusPerfilMsg}</div>
           )}
         </form>
       </div>
 
-      {/* SEÇÃO 2: GESTÃO DE EQUIPA E PERMISSÕES (RBAC) */}
       <div className="card perfil-section-card">
-        <h3 className="perfil-section-titulo">
-          👥 Gestão de Equipa & Permissões (RBAC)
-        </h3>
+        <h3 className="perfil-section-titulo">👥 Gestão de Equipa & Permissões (RBAC)</h3>
         <p className="rbac-descricao">
-          Atribua papéis operacionais: <strong style={{ color: '#fff' }}>Administrador</strong> (controlo total), <strong style={{ color: '#fff' }}>Gestor</strong> (aprovações e relatórios) ou <strong style={{ color: '#fff' }}>Colaborador</strong> (registo em campo).
+          Atribua papéis operacionais: <strong style={{ color: '#fff' }}>Administrador</strong> (controlo total),{' '}
+          <strong style={{ color: '#fff' }}>Gestor</strong> (aprovações e relatórios) ou{' '}
+          <strong style={{ color: '#fff' }}>Colaborador</strong> (registo em campo).
         </p>
 
-        {/* Formulário para convidar novo membro */}
         <form onSubmit={handleConvidarMembro} className="rbac-form-convite">
           <input
             type="email"
@@ -169,14 +167,17 @@ export function PerfilGestaoPage() {
             className="perfil-input"
             style={{ width: 'auto' }}
           >
-            <option value="Colaborador" style={{ background: '#1E1E1E', color: '#FFF' }}>Colaborador</option>
-            <option value="Gestor" style={{ background: '#1E1E1E', color: '#FFF' }}>Gestor</option>
-            <option value="Administrador" style={{ background: '#1E1E1E', color: '#FFF' }}>Administrador</option>
+            <option value="Colaborador" style={{ background: '#1E1E1E', color: '#FFF' }}>
+              Colaborador
+            </option>
+            <option value="Gestor" style={{ background: '#1E1E1E', color: '#FFF' }}>
+              Gestor
+            </option>
+            <option value="Administrador" style={{ background: '#1E1E1E', color: '#FFF' }}>
+              Administrador
+            </option>
           </select>
-          <button
-            type="submit"
-            className="btn-convidar"
-          >
+          <button type="submit" className="btn-convidar">
             ✉️ Convidar
           </button>
         </form>
@@ -187,18 +188,17 @@ export function PerfilGestaoPage() {
           </div>
         )}
 
-        {/* Tabela / Lista de Membros */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
           {equipa.map((membro) => {
-            const corPapel = 
-              membro.papel === 'Administrador' ? '#facc15' : 
-              membro.papel === 'Gestor' ? '#3b82f6' : '#4ade80';
+            const corPapel =
+              membro.papel === 'Administrador'
+                ? '#facc15'
+                : membro.papel === 'Gestor'
+                ? '#3b82f6'
+                : '#4ade80';
 
             return (
-              <div
-                key={membro.id}
-                className="rbac-membro-card"
-              >
+              <div key={membro.id} className="rbac-membro-card">
                 <div>
                   <p className="rbac-membro-nome">{membro.nome}</p>
                   <span className="rbac-membro-email">{membro.email}</span>
@@ -211,18 +211,55 @@ export function PerfilGestaoPage() {
                     className="rbac-select-papel"
                     style={{ color: corPapel }}
                   >
-                    <option value="Colaborador" style={{ background: '#1E1E1E', color: '#4ade80' }}>Colaborador</option>
-                    <option value="Gestor" style={{ background: '#1E1E1E', color: '#3b82f6' }}>Gestor</option>
-                    <option value="Administrador" style={{ background: '#1E1E1E', color: '#facc15' }}>Administrador</option>
+                    <option
+                      value="Colaborador"
+                      style={{ background: '#1E1E1E', color: '#4ade80' }}
+                    >
+                      Colaborador
+                    </option>
+                    <option
+                      value="Gestor"
+                      style={{ background: '#1E1E1E', color: '#3b82f6' }}
+                    >
+                      Gestor
+                    </option>
+                    <option
+                      value="Administrador"
+                      style={{ background: '#1E1E1E', color: '#facc15' }}
+                    >
+                      Administrador
+                    </option>
                   </select>
 
-                  <button
-                    onClick={() => handleRemoverMembro(membro.id)}
-                    className="btn-remover-membro"
-                    title="Remover membro"
-                  >
-                    🗑️
-                  </button>
+                  {confirmarRemoverId === membro.id ? (
+                    <div style={{ display: 'flex', gap: '6px' }}>
+                      <button
+                        type="button"
+                        onClick={() => handleRemoverMembro(membro.id)}
+                        className="btn-remover-membro"
+                        title="Confirmar remoção"
+                      >
+                        ✓
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmarRemoverId(null)}
+                        className="btn-remover-membro"
+                        title="Cancelar"
+                      >
+                        ✕
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setConfirmarRemoverId(membro.id)}
+                      className="btn-remover-membro"
+                      title="Remover membro"
+                    >
+                      🗑️
+                    </button>
+                  )}
                 </div>
               </div>
             );
