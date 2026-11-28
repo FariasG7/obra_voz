@@ -1,3 +1,4 @@
+// src/components/PdfModalPreview.jsx
 import React, { useEffect } from 'react';
 
 export function PdfModalPreview({ pdfUrl, nomeArquivo, onClose }) {
@@ -14,7 +15,6 @@ export function PdfModalPreview({ pdfUrl, nomeArquivo, onClose }) {
 
   const handleBaixarOuImprimir = () => {
     if (isIOS) {
-      // No iOS/iPadOS, abre o visualizador nativo onde o botão de partilhar/imprimir/guardar aparece
       window.open(pdfUrl, '_blank', 'noopener,noreferrer');
       return;
     }
@@ -55,7 +55,6 @@ export function PdfModalPreview({ pdfUrl, nomeArquivo, onClose }) {
           boxShadow: '0 20px 50px rgba(0, 0, 0, 0.6)'
         }}
       >
-        {/* Barra superior da janela flutuante */}
         <div
           style={{
             display: 'flex',
@@ -109,7 +108,6 @@ export function PdfModalPreview({ pdfUrl, nomeArquivo, onClose }) {
           </div>
         </div>
 
-        {/* Corpo da janela flutuante */}
         <div style={{ flex: 1, backgroundColor: '#171717', position: 'relative' }}>
           {isIOS ? (
             <div
