@@ -1,61 +1,52 @@
-import Dexie, { Table } from 'dexie';
+// src/db/schema.ts
+import { db, generateUUID } from './db';
 
 export interface LinhaMedicao {
   id: number | string;
   tipo: 'cofragem' | 'betao';
-  nome: string;        // Pilar, Parede, Laje, etc.
-  quantidade: number;  
+  nome: string;
+  quantidade: number;
   largura: number | string;
   altura: number | string;
   comprimento: number | string;
 }
 
 export interface FotoRegistro {
-  id?: number;
-  diarioId?: number | string;
-  blob: Blob;          // Guardado como Blob no IndexedDB
-  criadoEm: Date;
+  id: string;
+  diario_id: string;
+  blob?: Blob;
+  dataUrl?: string;
+  criado_em: string;
+  synced: number;
+  sync_status: 'pending' | 'synced' | 'error';
 }
 
 export interface DiarioObra {
-  id?: number;
-  data: string;        // Formato YYYY-MM-DD
-  textoRelato: string;
-  clima: string;
-  medicoes: LinhaMedicao[];
-  sincronizado: boolean;
-  criadoEm: Date;
+  id: string;
+  obra_id: string;
+  user_id?: string | null;
+  data_relatorio: string;
+  setor_pavimento?: string;
+  clima_manha?: string;
+  clima_tarde?: string;
+  efetivo_total?: number;
+  colaboradores_nomes?: string[];
+  relato_atividades: string;
+  ocorrencias?: string;
+  observacoes?: string;
+  recomendacoes?: string;
+  synced: number;
+  sync_status: 'pending' | 'synced' | 'error';
+  criado_em: string;
+  atualizado_em: string;
 }
 
 export interface UsuarioAutorizado {
-  id?: number;
+  id: string;
   nome: string;
   email: string;
-  permissao: 'leitor' | 'editor';
-  criadoEm: Date;
+  permissao: 'leitor' | 'editor' | 'admin';
+  criado_em?: string;
 }
 
-export class ObraVozDatabase extends Dexie {
-  diarios!: Table<DiarioObra>;
-  fotos!: Table<FotoRegistro>;
-  usuarios!: Table<UsuarioAutorizado>; // Tabela de Usuários/Permissões
-
-  constructor() {
-    super('ObraVozDB');
-    
-    // Versão 1 inicial
-    this.version(1).stores({
-      diarios: '++id, data, sincronizado',
-      fotos: '++id, diarioId'
-    });
-
-    // Versão 2: Adicionada tabela de usuários autorizados
-    this.version(2).stores({
-      diarios: '++id, data, sincronizado',
-      fotos: '++id, diarioId',
-      usuarios: '++id, &email, permissao' // '&email' impede e-mails duplicados
-    });
-  }
-}
-
-export const db = new ObraVozDatabase();
+export { db, generateUUID };
